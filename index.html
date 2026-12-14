@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>영어 학습 앱 (발음 기록·구문 분석 강화판)</title>
+  <title>영어 학습 앱 v0.1</title>
   <style>
     :root {
       --primary: #2563eb;
@@ -581,12 +581,47 @@
       margin-top: 12px;
       text-align: center;
     }
+   
+    [hidden] { display:none !important }
+    .version { font-size:.72em; color:#dbeafe }
+    .container { grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) }
+    .container > *, .card, .item-main, .header-actions, .voice-bar > *, .stat-box { min-width:0 }
+    .card, .item-en, .item-meta, .english-text, .korean-text, .spoken-raw, .status-bar { overflow-wrap:anywhere }
+    .voice-bar select, header select, .header-actions button { max-width:100% }
+    .btn-group { grid-template-columns:repeat(4,minmax(0,1fr)) }
+    .stats-grid { grid-template-columns:repeat(3,minmax(0,1fr)) }
+    .bar-chart { grid-template-columns:repeat(7,minmax(0,1fr)) }
+    .tools { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:8px 0 12px }
+    .tools label { display:inline-flex; gap:7px; align-items:center }
+    .pick-sentence { flex:none; width:18px; height:18px; margin:0 }
+    .edit-dialog { width:min(540px,calc(100% - 24px)); max-height:calc(100vh - 24px); max-height:calc(100dvh - 24px); border:1px solid var(--border); padding:18px; border-radius:14px; color:var(--text) }
+    .edit-dialog::backdrop { background:#0f172a88 }
+    .edit-dialog textarea { display:block; min-height:102px }
+    .edit-dialog label { display:block; font-weight:700 }
+    .edit-dialog h2 { margin:0 0 6px; font-size:20px }
+    .edit-note { font-size:14px; color:#475569; margin:0 0 10px; white-space:pre-wrap; overflow-wrap:anywhere }
+    .modal-card { max-height:90vh; max-height:90dvh; overflow:auto }
+    #qrImage { width:min(210px,100%); height:auto }
+    .qr-box { max-width:100% }
+    @media(max-width:1024px) { .container { grid-template-columns:minmax(0,1fr) } }
+    @media(max-width:700px) {
+      header { padding:12px; gap:8px } header h1 { font-size:19px }
+      .container { margin:12px auto; padding:0 10px; gap:0 }
+      .card { padding:13px; margin-bottom:12px }
+      .btn-group { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px }
+      .header-actions, .voice-bar, .stats-tabs, .item-actions { flex-wrap:wrap; gap:6px }
+      .voice-bar label, .voice-bar select, .item-actions { min-width:0; max-width:100% }
+      .voice-bar select, header select { font-size:16px }
+      .item-actions button, .tools button { min-height:40px }
+      .stats-grid { gap:5px } .stat-box { padding:7px 3px }
+      .section-title { font-size:17px } .shortcut-hint { display:none }
+    }
   </style>
 </head>
 <body>
 
 <header>
-  <h1>📘 영어 학습 앱</h1>
+  <h1>📘 영어 학습 앱 <small class="version">v0.1</small></h1>
   <div class="header-actions">
     <select id="levelSelect" onchange="onSettingsChange()">
       <option value="beginner">🌱 초급 모드</option>
@@ -635,7 +670,7 @@
         </label>
       </div>
 
-      <div id="statusBar" class="status-bar">
+      <div id="statusBar" class="status-bar" role="status">
         준비되었습니다. [발음 듣기] 후 [말하기 연습]을 눌러보세요.
       </div>
 
@@ -653,7 +688,7 @@
         <!-- 음성인식 결과 패널 (자동으로 사라지지 않고 보존됨) -->
         <div id="resultPanel" class="result-panel">
           <div class="score-header">
-            <span id="scoreText">정확도: 0%</span>
+            <span id="scoreText">단어 일치율: 0%</span>
             <span id="passBadge"></span>
           </div>
           <div id="wordCompare" class="word-compare"></div>
@@ -668,6 +703,12 @@
         <button class="btn-gray" onclick="nextSentence()">⏭ 다음 문장</button>
       </div>
 
+      <div class="tools">
+        <button class="btn-gray btn-sm" id="stopVoiceBtn" onclick="stopVoice()" disabled>음성 중지</button>
+        <button class="btn-blue btn-sm" onclick="speakSlow()">천천히 듣기</button>
+        <button class="btn-gray btn-sm" onclick="compareTyped()">직접 입력해 비교</button>
+      </div>
+      <p id="voiceFeedback" class="edit-note"></p>
       <!-- 구문/문법 및 외부 번역기 도구 모음 -->
       <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
         <button class="btn-purple btn-sm" onclick="toggleGrammar()">📖 구문·문법 분석</button>
@@ -696,9 +737,11 @@
       <div class="section-title">
         <span>2. 새 영어 문장 추가 (영구 누적)</span>
       </div>
-      <textarea id="customInput" placeholder="영어 문장을 붙여넣으세요. (한 줄에 한 문장 또는 '영어 | 한글뜻' 형식)&#10;비워두면 온라인 자동 번역이 실행됩니다.&#10;예시: Take a deep breath. | 숨을 깊게 쉬세요."></textarea>
+      <textarea id="customInput" placeholder="영어 문장을 붙여넣으세요. (줄바꿈이나 || 로 직접 나누기 · 영어 | 한글뜻)&#10;한글 뜻을 비워두면 온라인 자동 번역이 실행됩니다.&#10;예시: Take a deep breath. | 숨을 깊게 쉬세요."></textarea>
       <div style="display:flex; gap:10px; flex-wrap:wrap;">
-        <button class="btn-blue btn-sm" onclick="addCustomMaterials()">➕ 내 저장소에 추가 (자동번역)</button>
+        <label class="tools"><input id="splitOnAdd" type="checkbox" checked> 여러 문장 자동 분리</label>
+        <button class="btn-gray btn-sm" onclick="previewInput()">분리 미리보기</button>
+        <button id="addCustomBtn" class="btn-blue btn-sm" onclick="addCustomMaterials()">➕ 내 저장소에 추가 (자동번역)</button>
         <button class="btn-green btn-sm" onclick="addBeginnerPack()">🌱 초급 기본 문장 10개 추가</button>
         <button class="btn-gray btn-sm" onclick="fetchInternetQuotes()">🌐 인터넷 명언 5개 가져오기</button>
       </div>
@@ -727,7 +770,7 @@
           <div class="stat-value" id="statPass">0회</div>
         </div>
         <div class="stat-box">
-          <div class="stat-label">평균 정확도</div>
+          <div class="stat-label">평균 일치율</div>
           <div class="stat-value" id="statAvg">0%</div>
         </div>
       </div>
@@ -778,7 +821,7 @@
       <div id="editBox" class="edit-box">
         <div style="font-weight:700; margin-bottom:8px; color:#92400e;">✏️ 문장, 번역 및 레벨 수정</div>
         <input type="text" id="editEn" placeholder="영어 문장" />
-        <input type="text" id="editKo" placeholder="한글 뜻 (직접 입력 시 우선 적용)" />
+        <input type="text" id="editKo" placeholder="한글 뜻 (직접 입력 시 우선 적용)" /><p id="editSource" class="edit-note"></p>
         <select id="editLevel" class="edit-select">
           <option value="beginner">🌱 초급</option>
           <option value="intermediate">🌿 중급</option>
@@ -790,10 +833,30 @@
       </div>
 
       <input type="text" id="searchInput" placeholder="문장 또는 한글 뜻 검색..." oninput="renderList()" />
+      <div class="tools">
+        <button id="mergeBtn" class="btn-purple btn-sm" onclick="openMerge()" disabled>선택 문장 합치기</button>
+        <button id="undoSentenceBtn" class="btn-gray btn-sm" onclick="undoSentenceEdit()" hidden>분리·병합 되돌리기</button>
+        <span id="selectionCount" role="status"></span>
+      </div>
       <div id="sentenceList" class="sentence-list"></div>
     </div>
   </div>
 </div>
+
+<dialog id="sentenceDialog" class="edit-dialog" aria-labelledby="sentenceDialogTitle">
+  <form onsubmit="applySentenceDialog(event)">
+    <h2 id="sentenceDialogTitle"></h2>
+    <p id="sentenceDialogHint" class="edit-note"></p>
+    <label>영어 <textarea id="dialogEn" required></textarea></label>
+    <label id="dialogKoLabel">한글 뜻 <textarea id="dialogKo"></textarea></label>
+    <p id="dialogSourceNote" class="edit-note"></p>
+    <p id="dialogError" class="edit-note" role="status"></p>
+    <div class="tools">
+      <button id="dialogApply" class="btn-green btn-sm">적용</button>
+      <button type="button" class="btn-gray btn-sm" onclick="document.getElementById('sentenceDialog').close()">취소</button>
+    </div>
+  </form>
+</dialog>
 
 <!-- QR 모달 -->
 <div id="qrModal" class="modal-backdrop" onclick="closeQrModal(event)">
@@ -814,15 +877,24 @@
   const DB_KEY = 'personal_english_app_v3';
   const LEGACY_KEY = 'personal_english_app_v2';
   const PASS_THRESHOLD = 80;
+  const byId = id => document.getElementById(id);
+  const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g,
+    ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
+  const selectedSentences = new Set();
+  let sentenceUndo = null, dialogAction = null, addingCustom = false;
+  const freshId = () => globalThis.crypto?.randomUUID?.() || 'id_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+
 
   // 기존 v2 데이터가 있으면 자동 마이그레이션
   function loadInitialData() {
-    const savedV3 = localStorage.getItem(DB_KEY);
-    if (savedV3) return JSON.parse(savedV3);
+    function read(key) {
+      try {return JSON.parse(localStorage.getItem(key) || 'null');} catch {return null;}
+    }
+    const savedV3=read(DB_KEY);
+    if(savedV3&&Array.isArray(savedV3.items)&&savedV3.settings)return savedV3;
+    const parsed=read(LEGACY_KEY);
+    if(parsed&&typeof parsed==='object'){
 
-    const savedV2 = localStorage.getItem(LEGACY_KEY);
-    if (savedV2) {
-      const parsed = JSON.parse(savedV2);
       return {
         items: parsed.items || [],
         weakWords: parsed.weakWords || {},
@@ -860,6 +932,8 @@
   }
 
   let appData = loadInitialData();
+  appData.weakWords ||= {};
+  appData.dailyStats ||= {};
   if (!appData.speechHistory) appData.speechHistory = [];
   if (typeof appData.settings.autoNext === 'undefined') appData.settings.autoNext = false;
 
@@ -867,7 +941,6 @@
   let selectedWeakKey = null;
   let editingId = null;
   let autoNextTimer = null;
-  let practiceMode = 'sentence';
   let isReadingActive = false;
   let showGrammarBox = false;
   let availableVoices = [];
@@ -912,7 +985,8 @@
 
     try {
       const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(clean)}&langpair=en|ko`;
-      const res = await fetch(url);
+      const signal = typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(4500) : undefined;
+      const res = await fetch(url,{signal});
       if (res.ok) {
         const data = await res.json();
         const translated = data?.responseData?.translatedText;
@@ -1038,7 +1112,7 @@
     const { chunks, notes, vocabList } = analyzeSentenceStructure(enText);
     const chunksHtml = chunks.map(c => `
       <div class="chunk-pill">
-        <span class="chunk-en">${c.text}</span>
+        <span class="chunk-en">${escapeHTML(c.text)}</span>
         <span class="chunk-role">${c.role}</span>
       </div>
     `).join('');
@@ -1315,74 +1389,88 @@
     speakText(selectedWeakKey, 0.8, false);
   }
 
+
+  const synth = window.speechSynthesis;
+  let speechState = null;
+
   function populateVoicesByAccent() {
-    if (!('speechSynthesis' in window)) return;
-    const allVoices = window.speechSynthesis.getVoices();
-    if (!allVoices.length) return;
+    const accent=appData.settings.accent||'en-US';
+    const english=(synth?.getVoices()||[]).filter(v=>/^en(?:[-_]|$)/i.test(v.lang));
+    const exact=english.filter(v=>v.lang.toLowerCase().replace('_','-')===accent.toLowerCase());
+    availableVoices=(exact.length?exact:english).slice().sort((a,b)=>Number(b.localService)-Number(a.localService)||Number(b.default)-Number(a.default));
+    const select=byId('voiceSelect');
+    select.replaceChildren(new Option('브라우저 기본 영어 음성',''),
+      ...availableVoices.map(v=>new Option(v.name+' ('+v.lang+')',v.name)));
+    select.value=availableVoices.some(v=>v.name===appData.settings.voiceName)?appData.settings.voiceName:'';
+  }
+  synth?.addEventListener?.('voiceschanged',populateVoicesByAccent);
+  populateVoicesByAccent();
 
-    const accent = appData.settings.accent || 'en-US';
-    let filtered = allVoices.filter(v => v.lang.toLowerCase() === accent.toLowerCase());
-    if (filtered.length === 0) {
-      filtered = allVoices.filter(v => v.lang.toLowerCase().startsWith('en'));
-    }
-    availableVoices = filtered.length > 0 ? filtered : allVoices;
-
-    const selectEl = document.getElementById('voiceSelect');
-    selectEl.innerHTML = '';
-
-    availableVoices.forEach(v => {
-      const opt = document.createElement('option');
-      opt.value = v.name;
-      opt.textContent = `${v.name} (${v.lang})`;
-      selectEl.appendChild(opt);
-    });
-
-    if (appData.settings.voiceName && availableVoices.some(v => v.name === appData.settings.voiceName)) {
-      selectEl.value = appData.settings.voiceName;
-    } else if (availableVoices[0]) {
-      selectEl.value = availableVoices[0].name;
-      appData.settings.voiceName = availableVoices[0].name;
-    }
+  function refreshVoiceButtons(){
+    byId('stopVoiceBtn').disabled=!speechState&&!recognitionSession;
   }
 
-  if ('speechSynthesis' in window) {
-    populateVoicesByAccent();
-    window.speechSynthesis.onvoiceschanged = populateVoicesByAccent;
+  function clearReading(){
+    if(speechState){
+      speechState=null;
+      synth?.cancel();
+    }
+    isReadingActive=false;
+    refreshVoiceButtons();
   }
 
-  function speakText(text, customRate = null, hideKoreanDuringRead = true) {
-    if (!('speechSynthesis' in window) || !text) return;
-    window.speechSynthesis.cancel();
+  function finishReading(job,error){
+    if(speechState!==job)return;
+    speechState=null;
+    isReadingActive=false;
+    refreshVoiceButtons();
+    renderCurrentSentenceCard();
+    if(error)updateStatus('읽어주기를 시작하지 못했습니다. 기본 영어 음성을 선택해 다시 들어 보세요.','retry');
+  }
 
-    if (hideKoreanDuringRead) {
-      isReadingActive = true;
-      renderCurrentSentenceCard();
+  function speakText(text, customRate=null, hideKoreanDuringRead=true) {
+    if(!text)return;
+    if(!synth||typeof SpeechSynthesisUtterance!=='function'){
+      updateStatus('이 브라우저의 읽어주기를 사용할 수 없습니다.','retry');return;
     }
-
-    const utter = new SpeechSynthesisUtterance(text);
-    const chosenName = document.getElementById('voiceSelect').value;
-    const matchedVoice = availableVoices.find(v => v.name === chosenName);
-    if (matchedVoice) {
-      utter.voice = matchedVoice;
-      utter.lang = matchedVoice.lang;
-    } else {
-      utter.lang = appData.settings.accent || 'en-US';
-    }
-    utter.rate = customRate || parseFloat(appData.settings.rate) || 0.88;
-
-    utter.onend = () => {
-      if (hideKoreanDuringRead) {
-        isReadingActive = false;
-        renderCurrentSentenceCard();
+    clearTimeout(autoNextTimer);
+    finishRecognition(true);
+    clearReading();
+    const chunks=[];
+    for(const sentence of splitSentences(text)){
+      let chunk='';
+      for(const word of sentence.split(/\s+/)){
+        if(chunk&&chunk.length+word.length>155){chunks.push(chunk);chunk='';}
+        chunk+=(chunk?' ':'')+word;
       }
+      if(chunk)chunks.push(chunk);
+    }
+    const job={chunks,index:0,utterance:null};
+    speechState=job;
+    isReadingActive=hideKoreanDuringRead;
+    byId('voiceFeedback').textContent='';
+    refreshVoiceButtons();renderCurrentSentenceCard();
+    const voice=availableVoices.find(v=>v.name===byId('voiceSelect').value);
+    const rate=customRate||Number(appData.settings.rate)||.88;
+    const play=()=>{
+      if(speechState!==job)return;
+      const chunk=job.chunks[job.index++];
+      if(!chunk){finishReading(job,false);return;}
+      const utter=job.utterance=new SpeechSynthesisUtterance(chunk);
+      if(voice)utter.voice=voice;
+      utter.lang=voice?.lang||appData.settings.accent||'en-US';
+      utter.rate=rate;
+      utter.onend=play;
+      utter.onerror=()=>finishReading(job,true);
+      try {if(synth.paused)synth.resume();synth.speak(utter);}catch{finishReading(job,true);}
     };
-    utter.onerror = () => {
-      isReadingActive = false;
-      renderCurrentSentenceCard();
-    };
-
-    window.speechSynthesis.speak(utter);
+    play();
   }
+  function speakSlow(){
+    const current=getActiveList()[currentIndex];
+    if(current)speakText(current.en,.7);
+  }
+
 
   function detectLevel(enText) {
     const wordCount = enText.trim().split(/\s+/).length;
@@ -1410,31 +1498,21 @@
   }
 
   function evaluateSpeech(targetEn, spokenEn) {
-    const rawTargetWords = targetEn.trim().split(/\s+/);
-    const normTarget = normalizeWords(targetEn);
-    const normSpoken = normalizeWords(spokenEn);
-    if (normTarget.length === 0) return { percent: 0, html: targetEn, missedWords: [] };
-
-    const spokenCounts = {};
-    normSpoken.forEach(w => { spokenCounts[w] = (spokenCounts[w] || 0) + 1; });
-
-    let matched = 0;
-    const missedWords = [];
-
-    const htmlParts = rawTargetWords.map(origWord => {
-      const clean = normalizeToken(origWord);
-      if (clean && spokenCounts[clean] > 0) {
-        spokenCounts[clean]--;
-        matched++;
-        return `<span class="word-ok">${origWord}</span>`;
-      } else {
-        if (clean) missedWords.push(clean);
-        return `<span class="word-miss">${origWord}</span>`;
-      }
-    });
-
-    const percent = Math.round((matched / normTarget.length) * 100);
-    return { percent, html: htmlParts.join(' '), missedWords };
+    const raw=targetEn.trim().split(/\s+/).filter(word=>normalizeToken(word));
+    const heard=normalizeWords(spokenEn);
+    const actual=raw.map(normalizeToken);
+    const n=Math.min(actual.length,300),m=Math.min(heard.length,300);
+    const table=Array.from({length:n+1},()=>new Uint16Array(m+1));
+    for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)
+      table[i][j]=actual[i]===heard[j]?1+table[i+1][j+1]:Math.max(table[i+1][j],table[i][j+1]);
+    const matched=new Set();
+    for(let i=0,j=0;i<n&&j<m;){
+      if(actual[i]===heard[j]){matched.add(i);i++;j++;}
+      else if(table[i+1][j]>=table[i][j+1])i++;else j++;
+    }
+    const percent=Math.round(matched.size*100/Math.max(actual.length,heard.length,1));
+    const html=raw.map((word,i)=>'<span class="'+(matched.has(i)?'word-ok':'word-miss')+'">'+escapeHTML(word)+'</span>').join(' ');
+    return {percent,html,missedWords:actual.filter((_,i)=>!matched.has(i))};
   }
 
   // 최근 음성인식 기록 저장 및 렌더링
@@ -1473,10 +1551,10 @@
 
       div.innerHTML = `
         <div style="flex:1; min-width:0;">
-          <div style="font-weight:700; font-size:15px; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${entry.en}</div>
-          <div style="font-size:13px; color:#475569;">인식: "${entry.spoken}" · ${entry.timestamp}</div>
+          <div style="font-weight:700; font-size:15px; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHTML(entry.en)}</div>
+          <div style="font-size:13px; color:#475569;">인식: "${escapeHTML(entry.spoken)}" · ${escapeHTML(entry.timestamp)}</div>
         </div>
-        <span class="history-badge" style="${badgeStyle}">${entry.percent}%</span>
+        <span class="history-badge" style="${badgeStyle}">${Number(entry.percent)||0}%</span>
       `;
       div.onclick = () => restoreHistoryEntry(entry);
       listEl.appendChild(div);
@@ -1486,14 +1564,14 @@
   function restoreHistoryEntry(entry) {
     clearTimeout(autoNextTimer);
     const activeList = getActiveList();
-    let idx = activeList.findIndex(i => i.id === entry.itemId);
+    let idx=activeList.findIndex(i=>i.id===entry.itemId&&i.en===entry.en);
 
     // 만약 완벽 마스터 숨김 때문에 활성 목록에 없으면 숨김을 해제하고 찾아감
     if (idx === -1 && appData.settings.hideMastered) {
       appData.settings.hideMastered = false;
       applySettingsToUI();
       const updatedList = getActiveList();
-      idx = updatedList.findIndex(i => i.id === entry.itemId);
+      idx=updatedList.findIndex(i=>i.id===entry.itemId&&i.en===entry.en);
     }
 
     if (idx !== -1) {
@@ -1506,6 +1584,8 @@
       };
       renderAll();
       updateStatus(`📜 [${entry.timestamp}] 음성인식 결과를 다시 불러왔습니다.`);
+    }else{
+      renderResultPanel(entry,entry.en);updateStatus('이전 문장에 대한 연습 기록을 표시합니다.');
     }
   }
 
@@ -1515,84 +1595,134 @@
     updateStatus('🧹 최근 음성인식 기록을 비웠습니다.');
   }
 
+
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let recognition = null;
-  let isListening = false;
+  let recognitionSession = null;
 
-  if (SpeechRecognition) {
-    recognition = new SpeechRecognition();
-    recognition.lang = 'en-US';
-    recognition.interimResults = false;
-
-    recognition.onstart = () => {
-      clearTimeout(autoNextTimer);
-      isListening = true;
-      isReadingActive = practiceMode === 'sentence';
-      renderCurrentSentenceCard();
-      updateStatus(practiceMode === 'word' ? '🎙️ 선택된 단어를 발음해 주세요...' : '🎙️ 듣고 있습니다. 문장을 또박또박 읽어주세요...', 'listening');
-    };
-
-    recognition.onresult = (event) => {
-      isReadingActive = false;
-      const spoken = event.results[0][0].transcript;
-
-      if (practiceMode === 'word') {
-        handleWordPracticeResult(spoken);
-        return;
-      }
-
-      const activeList = getActiveList();
-      const currentItem = activeList[currentIndex];
-      if (!currentItem) return;
-
-      const { percent, html, missedWords } = evaluateSpeech(currentItem.en, spoken);
-
-      currentItem.count = (currentItem.count || 0) + 1;
-      if (!currentItem.bestScore || percent > currentItem.bestScore) {
-        currentItem.bestScore = percent;
-      }
-
-      // 문장 객체 자체에 마지막 음성인식 결과 저장 (되돌아가도 다시 볼 수 있음)
-      currentItem.lastResult = { percent, html, spoken };
-      recordSpeechHistory(currentItem, currentItem.lastResult);
-
-      missedWords.forEach(w => addWeakWord(w));
-      recordDailyStat(percent);
-      saveAll(false);
-
-      if (percent >= PASS_THRESHOLD) {
-        if (appData.settings.autoNext) {
-          updateStatus(`✅ 정확도 ${percent}%! 2초 후 다음 문장으로 이동합니다.`, 'normal');
-          autoNextTimer = setTimeout(() => nextSentence(), 2000);
-        } else {
-          updateStatus(`✅ 정확도 ${percent}% 통과! 결과를 확인하신 뒤 [다음 문장]을 누르세요.`, 'normal');
-        }
-      } else {
-        updateStatus(`❗ 정확도 ${percent}%입니다. 빨간색 밑줄 단어를 확인하고 다시 연습해 보세요!`, 'retry');
-      }
-
-      renderAll();
-    };
-
-    recognition.onerror = (e) => {
-      isListening = false;
-      isReadingActive = false;
-      renderCurrentSentenceCard();
-      updateStatus(`⚠️ 음성이 인식되지 않았습니다 (${e.error}). 마이크 권한을 확인하고 다시 시도해 주세요.`, 'retry');
-    };
-
-    recognition.onend = () => {
-      isListening = false;
-      isReadingActive = false;
-      renderCurrentSentenceCard();
-    };
+  function finishRecognition(abort=false){
+    const session=recognitionSession;
+    if(!session)return;
+    recognitionSession=null;
+    clearTimeout(session.timeout);
+    isReadingActive=false;
+    if(abort)try{session.engine.abort();}catch{}
+    refreshVoiceButtons();
   }
 
-  function handleWordPracticeResult(spoken) {
-    if (!selectedWeakKey || !appData.weakWords[selectedWeakKey]) return;
-    const target = appData.weakWords[selectedWeakKey];
+  function stopVoice(){
+    clearTimeout(autoNextTimer);finishRecognition(true);clearReading();
+    byId('voiceFeedback').textContent='';
+    renderCurrentSentenceCard();updateStatus('음성을 중지했습니다.');
+  }
+
+  function scoreSentence(item, spoken, typed=false){
+    if(!item||!spoken.trim()||!appData.items.includes(item))return;
+    const {percent,html,missedWords}=evaluateSpeech(item.en,spoken);
+    const result={percent,html,spoken};
+    if(typed){
+      renderResultPanel(result,item.en);
+      updateStatus('직접 입력 비교 · 단어 일치율 '+percent+'%');
+      return;
+    }
+    item.count=(item.count||0)+1;
+    item.bestScore=Math.max(item.bestScore||0,percent);
+    item.lastResult=result;
+    recordSpeechHistory(item,result);
+    missedWords.forEach(addWeakWord);
+    recordDailyStat(percent);
+    saveAll(false);
+    const stillCurrent=getActiveList()[currentIndex]===item;
+    if(percent>=PASS_THRESHOLD && appData.settings.autoNext && stillCurrent){
+      updateStatus('단어 일치율 '+percent+'% · 2초 후 다음 문장으로 이동합니다.');
+      autoNextTimer=setTimeout(nextSentence,2000);
+    }else updateStatus('단어 일치율 '+percent+'% · '+(percent>=PASS_THRESHOLD?'통과했습니다.':'밑줄 친 단어를 확인해 다시 읽어 보세요.'),percent>=PASS_THRESHOLD?'normal':'retry');
+    renderAll();
+  }
+
+  function compareTyped(){
+    const item=getActiveList()[currentIndex];
+    if(!item)return;
+    stopVoice();
+    showSentenceDialog({mode:'typed',items:[item]},[{en:'',ko:''}]);
+  }
+
+  function startVoicePractice(mode='sentence'){
+    if(recognitionSession)return;
+    const item=mode==='sentence'?getActiveList()[currentIndex]:null;
+    const word=mode==='word'?selectedWeakKey:null;
+    if((mode==='sentence'&&!item)||(mode==='word'&&!word))return;
+    if(!SpeechRecognition){
+      updateStatus('이 브라우저에서 마이크 인식을 사용할 수 없습니다. 지원 브라우저에서 열거나 직접 입력해 비교해 보세요.','retry');return;
+    }
+    if(!window.isSecureContext){
+      updateStatus('마이크를 사용하려면 HTTPS 주소에서 앱을 열어 주세요.','retry');return;
+    }
+    clearTimeout(autoNextTimer);clearReading();byId('voiceFeedback').textContent='';
+    let engine;
+    try {engine=new SpeechRecognition();}catch{updateStatus('마이크 인식을 시작할 수 없습니다.','retry');return;}
+    const session={engine,en:item?.en,finals:new Map(),timeout:0};
+    recognitionSession=session;
+    refreshVoiceButtons();
+    engine.lang=appData.settings.accent||'en-US';
+    engine.interimResults=true;
+    engine.continuous=false;
+    engine.maxAlternatives=1;
+    engine.onstart=()=>{
+      if(recognitionSession!==session)return;
+      isReadingActive=mode==='sentence';renderCurrentSentenceCard();
+      updateStatus(mode==='word'?'단어를 발음해 주세요.':'듣고 있습니다. 문장을 읽어 주세요.','listening');
+    };
+    engine.onresult=event=>{
+      if(recognitionSession!==session)return;
+      const preview=[];
+      for(let i=event.resultIndex||0;i<event.results.length;i++){
+        const result=event.results[i], text=result[0]?.transcript?.trim();
+        if(text){
+          if(result.isFinal)session.finals.set(i,text);
+          else preview.push(text);
+        }
+      }
+      byId('voiceFeedback').textContent=[...session.finals.values(),...preview].join(' ');
+    };
+    engine.onerror=event=>{
+      if(recognitionSession!==session)return;
+      finishRecognition();renderCurrentSentenceCard();
+      const reason={
+        'not-allowed':'사이트의 마이크 권한을 허용하고 다시 시도해 주세요.',
+        'service-not-allowed':'이 브라우저에서 음성 인식 서비스가 제한되어 있습니다.',
+        'audio-capture':'마이크 연결과 입력 장치를 확인해 주세요.',
+        'no-speech':'소리가 감지되지 않았습니다. 마이크 가까이에서 다시 읽어 주세요.',
+        'network':'음성 인식 서비스에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.'
+      };
+      updateStatus(reason[event.error]||'음성 인식을 완료하지 못했습니다. 다시 시도해 주세요.','retry');
+    };
+    engine.onend=()=>{
+      if(recognitionSession!==session)return;
+      const spoken=[...session.finals.entries()].sort(([a],[b])=>a-b).map(([,text])=>text).join(' ');
+      finishRecognition();renderCurrentSentenceCard();
+      if(!spoken){updateStatus('인식된 문장이 없습니다. 다시 읽어 주세요.','retry');return;}
+      if(mode==='word')handleWordPracticeResult(spoken,word);
+      else if(item.en===session.en&&appData.items.includes(item))scoreSentence(item,spoken);
+      else updateStatus('연습 문장이 바뀌었습니다. 마이크를 다시 시작해 주세요.','retry');
+    };
+    try {
+      session.timeout=setTimeout(()=>{
+        if(recognitionSession!==session)return;
+        finishRecognition(true);renderCurrentSentenceCard();
+        updateStatus('마이크 대기 시간이 끝났습니다. 다시 시작해 주세요.','retry');
+      },30000);
+      updateStatus('마이크를 시작하는 중입니다.','listening');engine.start();
+    }catch{
+      finishRecognition(true);updateStatus('마이크를 시작할 수 없습니다. 잠시 후 다시 시도해 주세요.','retry');
+    }
+  }
+
+
+  function handleWordPracticeResult(spoken,key=selectedWeakKey) {
+    const target=appData.weakWords[key];
+    if(!target)return;
     const cleanSpoken = spoken.toLowerCase().replace(/[^a-z'-]/g, '').trim();
-    const isMatch = cleanSpoken.includes(target.word) || target.word.includes(cleanSpoken);
+    const isMatch=normalizeWords(spoken).join(' ')===normalizeWords(target.word).join(' ');
 
     target.practiceCount += 1;
     recordDailyStat(isMatch ? 100 : 0);
@@ -1613,17 +1743,6 @@
     saveAll();
   }
 
-  function startVoicePractice(mode = 'sentence') {
-    if (!recognition) {
-      updateStatus('⚠️ 크롬(Chrome) 또는 엣지(Edge) 브라우저에서 음성 인식을 지원합니다.', 'retry');
-      return;
-    }
-    if (isListening) return;
-    practiceMode = mode;
-    recognition.lang = appData.settings.accent || 'en-US';
-    recognition.start();
-  }
-
   function updateStatus(msg, mode = 'normal') {
     const bar = document.getElementById('statusBar');
     bar.textContent = msg;
@@ -1631,11 +1750,11 @@
   }
 
   function saveAll(shouldRender = true) {
-    localStorage.setItem(DB_KEY, JSON.stringify(appData));
+    try{localStorage.setItem(DB_KEY,JSON.stringify(appData));}catch{updateStatus('이 브라우저에 저장할 수 없습니다. 백업으로 내보낼 수 있습니다.','retry');}
     if (shouldRender) renderAll();
   }
 
-  function renderResultPanel(res) {
+  function renderResultPanel(res, target = getActiveList()[currentIndex]?.en) {
     const panel = document.getElementById('resultPanel');
     if (!res) {
       panel.style.display = 'none';
@@ -1643,19 +1762,19 @@
     }
 
     panel.style.display = 'block';
-    document.getElementById('wordCompare').innerHTML = res.html;
+    byId('wordCompare').innerHTML=target&&typeof res.spoken==='string'?evaluateSpeech(target,res.spoken).html:'';
     document.getElementById('spokenRaw').textContent = `인식된 내 발음: "${res.spoken}"`;
 
     const scoreText = document.getElementById('scoreText');
     const passBadge = document.getElementById('passBadge');
 
     if (res.percent >= PASS_THRESHOLD) {
-      scoreText.textContent = `정확도: ${res.percent}%`;
+      scoreText.textContent = `단어 일치율: ${res.percent}%`;
       scoreText.className = 'score-pass';
       passBadge.textContent = res.percent === 100 ? '🏆 100% 완벽 마스터!' : '🎉 통과 (결과 보존됨)';
       passBadge.className = 'score-pass';
     } else {
-      scoreText.textContent = `정확도: ${res.percent}% (기준: ${PASS_THRESHOLD}%)`;
+      scoreText.textContent = `단어 일치율: ${res.percent}% (기준: ${PASS_THRESHOLD}%)`;
       scoreText.className = 'score-fail';
       passBadge.textContent = '🔍 빨간색 밑줄 단어는 취약 단어에 추가됨';
       passBadge.className = 'score-fail';
@@ -1721,7 +1840,13 @@
     renderSpeechHistory();
   }
 
+  function updateSelectionTools() {
+    byId('mergeBtn').disabled=selectedSentences.size<2;
+    byId('selectionCount').textContent=selectedSentences.size ? selectedSentences.size+'개 선택' : '';
+    byId('undoSentenceBtn').hidden=!sentenceUndo;
+  }
   function renderList() {
+    updateSelectionTools();
     const keyword = document.getElementById('searchInput').value.trim().toLowerCase();
     const listEl = document.getElementById('sentenceList');
     listEl.innerHTML = '';
@@ -1750,8 +1875,7 @@
       const isCurrent = currentItem && item.id === currentItem.id;
       div.className = 'list-item' + (isCurrent ? ' active' : '');
       div.onclick = () => {
-        clearTimeout(autoNextTimer);
-        isReadingActive = false;
+        stopVoice();
         const idx = activeList.findIndex(a => a.id === item.id);
         if (idx !== -1) currentIndex = idx;
         renderAll();
@@ -1760,15 +1884,28 @@
       const koText = resolveTranslation(item.en, item.ko);
       const hasHistoryMark = item.lastResult ? ` · 최근 ${item.lastResult.percent}%` : '';
       div.innerHTML = `
+        <input class="pick-sentence" type="checkbox">
         <div class="item-main">
-          <div class="item-en">${item.en}</div>
-          <div class="item-meta">[${lvLabel}] ${koText} · 최고 ${item.bestScore || 0}%${hasHistoryMark}</div>
+          <div class="item-en">${escapeHTML(item.en)}</div>
+          <div class="item-meta">[${lvLabel}] ${escapeHTML(koText)} · 최고 ${Number(item.bestScore)||0}%${escapeHTML(hasHistoryMark)}</div>
         </div>
         <div class="item-actions">
-          <button class="edit-btn" onclick="startEdit(event, '${item.id}')">수정</button>
-          <button class="del-btn" onclick="deleteItem(event, '${item.id}')">삭제</button>
-        </div>
-      `;
+          <button class="edit-btn" type="button">수정</button>
+          <button class="edit-btn" type="button">분리</button>
+          <button class="del-btn" type="button">삭제</button>
+        </div>`;
+      const box=div.querySelector('input');
+      box.setAttribute('aria-label','합칠 문장 선택 · '+item.en);
+      box.checked=selectedSentences.has(item.id);
+      box.onclick=event=>event.stopPropagation();
+      box.onchange=()=>{
+        if(box.checked)selectedSentences.add(item.id);else selectedSentences.delete(item.id);
+        updateSelectionTools();
+      };
+      const [editButton,splitButton,deleteButton]=div.querySelectorAll('button');
+      editButton.onclick=event=>startEdit(event,item.id);
+      splitButton.onclick=event=>{event.stopPropagation();openSavedSplit(item);};
+      deleteButton.onclick=event=>deleteItem(event,item.id);
       listEl.appendChild(div);
     });
   }
@@ -1778,7 +1915,8 @@
     const target = appData.items.find(i => i.id === id);
     if (!target) return;
     editingId = id;
-    document.getElementById('editEn').value = target.en;
+    byId('editEn').value=target.en;
+    byId('editSource').textContent=target.sourceMeaning?'분리 전 한글 뜻 · '+target.sourceMeaning:'';
     document.getElementById('editKo').value = target.ko || '';
     document.getElementById('editLevel').value = target.level || detectLevel(target.en);
     document.getElementById('editBox').style.display = 'block';
@@ -1792,6 +1930,7 @@
     if (!newEn) return;
     const target = appData.items.find(i => i.id === editingId);
     if (target) {
+      if(target.en!==newEn){target.count=0;target.bestScore=0;target.lastResult=null;}
       target.en = newEn;
       target.ko = resolveTranslation(newEn, newKo);
       target.level = newLevel;
@@ -1808,6 +1947,7 @@
 
   function deleteItem(event, id) {
     event.stopPropagation();
+    selectedSentences.delete(id);
     appData.items = appData.items.filter(i => i.id !== id);
     saveAll();
   }
@@ -1817,15 +1957,17 @@
     for (const entry of newEntries) {
       const cleanEn = entry.en.trim();
       const exists = appData.items.some(i => i.en.toLowerCase() === cleanEn.toLowerCase());
-      if (cleanEn.length > 2 && !exists) {
+      if (cleanEn.length > 0 && !exists) {
         let finalKo = (entry.ko || '').trim();
         if (!finalKo) {
           finalKo = await fetchOnlineTranslation(cleanEn);
         }
+        if(appData.items.some(i=>i.en.trim().toLowerCase()===cleanEn.toLowerCase()))continue;
         appData.items.push({
-          id: 'id_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+          id: freshId(),
           en: cleanEn,
           ko: finalKo,
+          ...(entry.sourceMeaning?{sourceMeaning:entry.sourceMeaning}:{}),
           level: entry.level || detectLevel(cleanEn),
           count: 0,
           bestScore: 0,
@@ -1840,24 +1982,146 @@
       : 'ℹ️ 이미 저장된 문장입니다 (중복 제외).');
   }
 
-  async function addCustomMaterials() {
-    const raw = document.getElementById('customInput').value;
-    if (!raw.trim()) return;
-    updateStatus('🌐 문장을 추가하고 자동 번역을 처리하는 중입니다...');
-    const lines = raw.split(/\n+/).map(l => l.trim()).filter(Boolean);
-    const parsed = [];
-    lines.forEach(line => {
-      if (line.includes('|')) {
-        const [en, ko] = line.split('|');
-        parsed.push({ en, ko });
-      } else {
-        const sents = line.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [line];
-        sents.forEach(s => parsed.push({ en: s, ko: '' }));
+
+  function splitSentences(text) {
+    const marker='\uE000';
+    const protect=value=>value.replace(/\./g,marker);
+    return text.split(/\r?\n|\|\|/).flatMap(line=>{
+      const normalized=line.trim().replace(/https?:\/\/\S*[\w/#?=&%-]/gi,protect)
+        .replace(/\b(?:Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St)\.(?=\s+\p{L})/giu,protect)
+        .replace(/(?:\b[A-Z]\.){2,}(?=\s*[A-Z0-9])/g,protect)
+        .replace(/(\d)\.(?=\d)/g,protect);
+      let start=0;
+      const parts=[];
+      for(const match of normalized.matchAll(/[.!?。！？]+[”"'’)\]]*(?=\s|\p{Lu}|$)/gu)){
+        const end=match.index+match[0].length;
+        parts.push(normalized.slice(start,end));start=end;
       }
+      parts.push(normalized.slice(start));
+      return parts.map(part=>part.replaceAll(marker,'.').trim()).filter(Boolean);
     });
-    await appendItemsAsync(parsed);
-    document.getElementById('customInput').value = '';
   }
+
+  function parseInput(raw) {
+    return raw.split(/\r?\n/).flatMap(line=>{
+      const masked=line.replace(/\|\|/g,'\uE001'), delimiter=masked.indexOf('|');
+      const en=(delimiter<0?masked:masked.slice(0,delimiter)).replaceAll('\uE001','||');
+      const ko=delimiter<0?'':masked.slice(delimiter+1).replaceAll('\uE001','||').trim();
+      const english=byId('splitOnAdd').checked?splitSentences(en):en.split('||').map(s=>s.trim()).filter(Boolean);
+      if(english.length===1)return [{en:english[0],ko}];
+      const meanings=splitSentences(ko), paired=meanings.length===english.length;
+      return english.map((sentence,index)=>({en:sentence,ko:paired?meanings[index]:'',
+        sourceMeaning:!paired&&index===0?ko:''}));
+    });
+  }
+
+  function showSentenceDialog(action,entries) {
+    dialogAction=action;
+    const {mode}=action;
+    byId('sentenceDialogTitle').textContent={paste:'입력 문장 분리 미리보기',split:'저장 문장 분리',
+      merge:'선택 문장 합치기',typed:'직접 입력해 비교'}[mode];
+    byId('sentenceDialogHint').textContent=mode==='merge'?'저장 목록 순서로 합칩니다. 저장 전에 내용을 고칠 수 있습니다.':
+      mode==='typed'?'입력한 영어를 연습 문장과 비교합니다.': '영어 한 줄마다 카드 한 장을 만듭니다. 한글 뜻은 같은 줄에 맞춰 넣으세요.';
+    byId('dialogEn').value=entries.map(row=>row.en).join('\n');
+    byId('dialogKo').value=entries.map(row=>row.ko||'').join('\n');
+    byId('dialogKoLabel').hidden=mode==='typed';
+    byId('dialogSourceNote').textContent=action.sourceMeaning?'기존 한글 뜻 · '+action.sourceMeaning:'';
+    byId('dialogError').textContent='';
+    byId('dialogApply').textContent=mode==='paste'?'입력에 반영':mode==='typed'?'비교':'저장';
+    byId('sentenceDialog').showModal();
+  }
+
+  function previewInput() {
+    const entries=parseInput(byId('customInput').value);
+    if(!entries.length){updateStatus('먼저 영어 문장을 입력하세요.');return;}
+    showSentenceDialog({mode:'paste',sourceMeaning:entries.map(row=>row.sourceMeaning).filter(Boolean).join(' · ')},entries);
+  }
+
+  function openSavedSplit(item) {
+    cancelEdit();
+    const parts=splitSentences(item.en), meanings=splitSentences(item.ko||'');
+    const paired=parts.length>1&&meanings.length===parts.length;
+    showSentenceDialog({mode:'split',items:[item],sourceMeaning:[!paired?item.ko:'',item.sourceMeaning].filter(Boolean).join(' · ')},
+      parts.map((en,index)=>({en,ko:paired?meanings[index]:''})));
+  }
+
+  function openMerge() {
+    const items=appData.items.filter(item=>selectedSentences.has(item.id));
+    if(items.length<2)return;
+    cancelEdit();
+    showSentenceDialog({mode:'merge',items},[{
+      en:items.map(i=>i.en.trim()).reduce((joined,line)=>!joined?line:joined+(/[.!?。！？]["”’']?$/.test(joined)?' ':'. ')+line,''),
+      ko:items.map(i=>i.ko).filter(Boolean).join(' ')
+    }]);
+  }
+
+  let previewEntries=null;
+  function applySentenceDialog(event) {
+    event.preventDefault();
+    const action=dialogAction, en=byId('dialogEn').value.trim();
+    const meanings=byId('dialogKo').value.split(/\n/);
+    const entries=en.split(/\n|\|\|/).map((text,index)=>({en:text.trim(),ko:(meanings[index]||'').trim()})).filter(row=>row.en);
+    if(!entries.length)return;
+    if(action.mode==='typed'){
+      scoreSentence(action.items[0],en,true);
+    }else if(action.mode==='paste'){
+      if(action.sourceMeaning)entries[0].sourceMeaning=action.sourceMeaning;
+      previewEntries=entries;
+      byId('customInput').value=entries.map(row=>row.en+(row.ko?' | '+row.ko:'')).join('\n');
+      updateStatus('분리 결과를 입력칸에 반영했습니다. 추가 버튼으로 저장하세요.');
+    }else{
+      if(action.mode==='split'&&entries.length<2){
+        byId('dialogError').textContent='영어를 줄바꿈 또는 || 로 두 줄 이상 나누세요.';return;
+      }
+      if(!action.items.every(item=>appData.items.includes(item))){
+        byId('dialogError').textContent='대상 문장이 바뀌었습니다. 창을 닫고 다시 선택하세요.';return;
+      }
+      const rows=action.mode==='merge'?[{en,ko:byId('dialogKo').value.trim()}]:entries;
+      const replacements=rows.map(row=>({id:freshId(),en:row.en,ko:row.ko,level:detectLevel(row.en),count:0,bestScore:0,lastResult:null}));
+      const originalMeaning=action.mode==='split'?action.sourceMeaning:action.items.map(item=>item.sourceMeaning).filter(Boolean).join(' · ');
+      if(originalMeaning)replacements[0].sourceMeaning=originalMeaning;
+      const before=appData.items.slice(), first=action.items[0];
+      appData.items=before.flatMap(item=>item===first?replacements:action.items.includes(item)?[]:[item]);
+      sentenceUndo={before,after:appData.items.slice(),changed:replacements.map(item=>[item,item.en,item.ko])};
+      selectedSentences.clear();
+      if(!getActiveList().includes(replacements[0])){
+        appData.settings.level='all';
+        byId('levelSelect').value='all';
+      }
+      currentIndex=Math.max(0,getActiveList().indexOf(replacements[0]));
+      saveAll();
+      updateStatus(action.mode==='merge'?'선택한 문장을 하나로 합쳤습니다.':replacements.length+'개 문장으로 분리했습니다.');
+    }
+    byId('sentenceDialog').close();
+  }
+
+  function undoSentenceEdit() {
+    if(!sentenceUndo)return;
+    const {before,after,changed}=sentenceUndo;
+    if(after.length!==appData.items.length||after.some((item,index)=>appData.items[index]!==item)||
+        changed.some(([item,en,ko])=>item.en!==en||item.ko!==ko||item.count)){
+      sentenceUndo=null;updateSelectionTools();
+      updateStatus('다른 변경이 있어 현재 문장과 연습 기록을 유지했습니다.');return;
+    }
+    appData.items=before;sentenceUndo=null;selectedSentences.clear();currentIndex=0;saveAll();
+    updateStatus('분리·병합을 되돌렸습니다.');
+  }
+
+  byId('customInput').addEventListener('input',()=>{previewEntries=null;});
+  byId('splitOnAdd').addEventListener('change',()=>{previewEntries=null;});
+  async function addCustomMaterials() {
+    const input=byId('customInput'), raw=input.value;
+    if(!raw.trim()||addingCustom)return;
+    const entries=previewEntries||parseInput(raw);
+    if(!entries.length)return;
+    addingCustom=true;byId('addCustomBtn').disabled=true;
+    try {
+      updateStatus('문장을 추가하는 중입니다.');
+      await appendItemsAsync(entries);
+      if(input.value===raw){input.value='';previewEntries=null;}
+    } finally {addingCustom=false;byId('addCustomBtn').disabled=false;}
+  }
+
 
   async function addBeginnerPack() {
     await appendItemsAsync(BEGINNER_STARTER);
@@ -1893,7 +2157,7 @@
   }
 
   function prevSentence() {
-    clearTimeout(autoNextTimer);
+    stopVoice();
     isReadingActive = false;
     const activeList = getActiveList();
     if (activeList.length === 0) return;
@@ -1903,7 +2167,7 @@
   }
 
   function nextSentence() {
-    clearTimeout(autoNextTimer);
+    stopVoice();
     isReadingActive = false;
     const activeList = getActiveList();
     if (activeList.length === 0) return;
@@ -1926,7 +2190,7 @@
   }
 
   function exportBackup() {
-    const payload = { version: 6, exportedAt: new Date().toISOString(), data: appData };
+    const payload = { version: 6, appVersion: "0.1", exportedAt: new Date().toISOString(), data: appData };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -1951,13 +2215,14 @@
         incomingItems.forEach(entry => {
           if (entry.en && !appData.items.some(i => i.en.toLowerCase() === entry.en.toLowerCase())) {
             appData.items.push({
-              id: entry.id || ('imp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+              id: typeof entry.id==='string'&&!appData.items.some(item=>item.id===entry.id)?entry.id:freshId(),
               en: entry.en,
               ko: resolveTranslation(entry.en, entry.ko),
               level: entry.level || detectLevel(entry.en),
               count: entry.count || 0,
               bestScore: entry.bestScore || 0,
-              lastResult: entry.lastResult || null
+              lastResult: entry.lastResult || null,
+              ...(typeof entry.sourceMeaning==='string'?{sourceMeaning:entry.sourceMeaning}:{})
             });
             merged++;
           }
@@ -1997,7 +2262,7 @@
   }
 
   document.addEventListener('keydown', (e) => {
-    if (['TEXTAREA', 'INPUT', 'SELECT'].includes(document.activeElement.tagName)) return;
+    if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||byId('sentenceDialog').open||e.target.closest?.('textarea,input,select,button,a,[contenteditable]'))return;
     if (e.code === 'ArrowLeft') { e.preventDefault(); prevSentence(); }
     if (e.code === 'Space') { e.preventDefault(); speakSentence(); }
     if (e.code === 'Enter') { e.preventDefault(); startVoicePractice('sentence'); }
